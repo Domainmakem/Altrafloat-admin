@@ -109,7 +109,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         password: _password.text,
       );
     } on FirebaseAuthException catch (e) {
-      setState(() => _error = e.message ?? 'Unable to sign in.');
+      setState(() => _error =
+          'Firebase error: ${e.code}\n${e.message ?? 'Unable to sign in.'}');
     } catch (_) {
       setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
