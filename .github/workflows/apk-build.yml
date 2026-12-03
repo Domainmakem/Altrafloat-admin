@@ -1,0 +1,50 @@
+name: AltraFloat Admin APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+
+      - name: Generate Gradle wrapper
+        run: |
+          flutter create --platforms=android --project-name wrapper_temp /tmp/wrapper_temp
+          cp /tmp/wrapper_temp/android/gradlew android/gradlew
+          cp /tmp/wrapper_temp/android/gradlew.bat android/gradlew.bat
+          cp /tmp/wrapper_temp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload Admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: altrafloat-admin-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
