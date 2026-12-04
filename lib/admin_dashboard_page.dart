@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'announcements_page.dart';
+import 'dashboard_controls_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final VoidCallback onSignOut;
@@ -56,7 +57,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                 ? _liquidityOfficersPage()
                                 : selectedIndex == 3
                                     ? const AnnouncementsPage()
-                                    : Column(
+                                    : selectedIndex == 4
+                                        ? const DashboardControlsPage()
+                                        : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
@@ -201,7 +204,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         if (MediaQuery.of(context).size.width < 850) {
                           Navigator.pop(context);
                         }
-                        if (index != 0 && index != 1 && index != 2 && index != 3) {
+                        if (index != 0 && index != 1 && index != 2 && index != 3 && index != 4) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
