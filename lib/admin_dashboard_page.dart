@@ -51,7 +51,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         padding: const EdgeInsets.all(22),
                         child: selectedIndex == 1
                             ? _agentsPage()
-                            : Column(
+                            : selectedIndex == 2
+                                ? _liquidityOfficersPage()
+                                : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
@@ -369,6 +371,132 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               horizontal: 9,
                               vertical: 5,
                             ),
+                            decoration: BoxDecoration(
+                              color: authorized
+                                  ? const Color(0xFFE5F4EC)
+                                  : const Color(0xFFFFF1DC),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              authorized ? 'Authorized' : 'Not authorized',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: authorized
+                                    ? const Color(0xFF237A4B)
+                                    : const Color(0xFF9A681E),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 24),
+                      _agentDetail('Registration ID', field('id')),
+                      _agentDetail('Email', field('email')),
+                      _agentDetail('Category', field('category')),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _liquidityOfficersPage() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'Liquidity Officer')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _section(
+            'Liquidity Officers',
+            const Text(
+              'Unable to load Liquidity Officers. Check administrator access and deployed Firestore rules.',
+              style: TextStyle(color: Colors.red),
+            ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _section(
+            'Liquidity Officers',
+            const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final officers = snapshot.data!.docs.toList()
+          ..sort((a, b) {
+            final nameA = a.data()['username'] is String
+                ? (a.data()['username'] as String).toLowerCase()
+                : '';
+            final nameB = b.data()['username'] is String
+                ? (b.data()['username'] as String).toLowerCase()
+                : '';
+            return nameA.compareTo(nameB);
+          });
+
+        if (officers.isEmpty) {
+          return _section(
+            'Liquidity Officers',
+            const Text('No Liquidity Officer records were found.'),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _section(
+              'Liquidity Officers',
+              Row(
+                children: [
+                  const Icon(Icons.account_balance_outlined, color: navy, size: 22),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${officers.length} Liquidity Officer records',
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...officers.map((document) {
+              final data = document.data();
+
+              String field(String key, [String fallback = 'Not provided']) {
+                final value = data[key];
+                return value is String && value.trim().isNotEmpty
+                    ? value
+                    : fallback;
+              }
+
+              final authorized = data['authorized'] == true;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _panel(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const CircleAvatar(
+                            backgroundColor: Color(0xFFE9EEF7),
+                            child: Icon(Icons.account_balance_outlined, color: navy),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              field('username', 'Unnamed Liquidity Officer'),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                             decoration: BoxDecoration(
                               color: authorized
                                   ? const Color(0xFFE5F4EC)
