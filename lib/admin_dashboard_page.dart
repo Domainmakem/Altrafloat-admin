@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final VoidCallback onSignOut;
@@ -48,7 +49,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     Expanded(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(22),
-                        child: Column(
+                        child: selectedIndex == 1
+                            ? _agentsPage()
+                            : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
@@ -190,8 +193,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ),
                       onTap: () {
                         setState(() => selectedIndex = index);
-                        Navigator.pop(context);
-                        if (index != 0) {
+                        if (MediaQuery.of(context).size.width < 850) {
+                          Navigator.pop(context);
+                        }
+                        if (index != 0 && index != 1) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -257,6 +262,165 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             tooltip: 'Sign out',
             onPressed: widget.onSignOut,
             icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _agentsPage() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'Agent')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _section(
+            'Agents',
+            const Text(
+              'Unable to load Agents. Check the administrator access and deployed Firestore rules.',
+              style: TextStyle(color: Colors.red),
+            ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _section(
+            'Agents',
+            const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final agents = snapshot.data!.docs.toList()
+          ..sort((a, b) {
+            final nameA = a.data()['username'] is String
+                ? (a.data()['username'] as String).toLowerCase()
+                : '';
+            final nameB = b.data()['username'] is String
+                ? (b.data()['username'] as String).toLowerCase()
+                : '';
+            return nameA.compareTo(nameB);
+          });
+
+        if (agents.isEmpty) {
+          return _section(
+            'Agents',
+            const Text('No Agent records were found.'),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _section(
+              'Agents',
+              Row(
+                children: [
+                  const Icon(Icons.people_outline, color: navy, size: 22),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${agents.length} Agent records',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...agents.map((document) {
+              final data = document.data();
+
+              String field(String key, [String fallback = 'Not provided']) {
+                final value = data[key];
+                return value is String && value.trim().isNotEmpty
+                    ? value
+                    : fallback;
+              }
+
+              final authorized = data['authorized'] == true;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _panel(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const CircleAvatar(
+                            backgroundColor: Color(0xFFE9EEF7),
+                            child: Icon(Icons.person_outline, color: navy),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              field('username', 'Unnamed Agent'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: authorized
+                                  ? const Color(0xFFE5F4EC)
+                                  : const Color(0xFFFFF1DC),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              authorized ? 'Authorized' : 'Not authorized',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: authorized
+                                    ? const Color(0xFF237A4B)
+                                    : const Color(0xFF9A681E),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 24),
+                      _agentDetail('Registration ID', field('id')),
+                      _agentDetail('Email', field('email')),
+                      _agentDetail('Category', field('category')),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _agentDetail(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 115,
+            child: Text(
+              label,
+              style: const TextStyle(color: muted, fontSize: 11),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
         ],
       ),
