@@ -198,7 +198,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         if (MediaQuery.of(context).size.width < 850) {
                           Navigator.pop(context);
                         }
-                        if (index != 0 && index != 1) {
+                        if (index != 0 && index != 1 && index != 2) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
