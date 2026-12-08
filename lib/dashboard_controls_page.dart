@@ -97,7 +97,7 @@ class _DashboardControlsPageState extends State<DashboardControlsPage> {
     return SwitchListTile(
       title: Text(title, style: const TextStyle(fontSize: 14)),
       value: _features[key] ?? true,
-      activeColor: gold,
+      activeThumbColor: gold,
       onChanged: (value) {
         setState(() => _features[key] = value);
       },
@@ -155,7 +155,7 @@ class _DashboardControlsPageState extends State<DashboardControlsPage> {
             SwitchListTile(
               title: const Text('Show dashboard notice'),
               value: _noticeEnabled,
-              activeColor: gold,
+              activeThumbColor: gold,
               onChanged: (value) => setState(() => _noticeEnabled = value),
             ),
             Padding(
