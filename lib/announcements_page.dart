@@ -77,7 +77,7 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
     } on FirebaseException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Firestore error: \${e.code} — \${e.message ?? ''}')),
+          SnackBar(content: Text('Firestore error: ${e.code} — ${e.message ?? ''}')),
         );
       }
     } finally {
@@ -120,7 +120,7 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
     } on FirebaseException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Firestore error: \${e.code}')),
+          SnackBar(content: Text('Firestore error: ${e.code}')),
         );
       }
     }
@@ -152,7 +152,7 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
     } on FirebaseException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Firestore error: \${e.code}')),
+          SnackBar(content: Text('Firestore error: ${e.code}')),
         );
       }
     }
@@ -212,7 +212,7 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _audience,
+                  initialValue: _audience,
                   decoration: const InputDecoration(
                     labelText: 'Audience',
                     border: OutlineInputBorder(),
