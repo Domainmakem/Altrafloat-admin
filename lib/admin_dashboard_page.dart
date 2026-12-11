@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'announcements_page.dart';
+import 'dashboard_controls_page.dart';
+import 'support_inbox_page.dart';
+import 'registration_controls_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final VoidCallback onSignOut;
@@ -25,6 +29,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     (Icons.tune_outlined, 'Dashboard Controls'),
     (Icons.verified_user_outlined, 'Registration Controls'),
     (Icons.forum_outlined, 'Chat Moderation'),
+    (Icons.support_agent, 'Support Inbox'),
     (Icons.security_outlined, 'Security'),
     (Icons.history, 'Audit Logs'),
   ];
@@ -53,7 +58,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             ? _agentsPage()
                             : selectedIndex == 2
                                 ? _liquidityOfficersPage()
-                                : Column(
+                                : selectedIndex == 3
+                                    ? const AnnouncementsPage()
+                                    : selectedIndex == 4
+                                        ? const DashboardControlsPage()
+                                        : selectedIndex == 5
+    ? const RegistrationControlsPage()
+    : selectedIndex == 7
+                                            ? const SupportInboxPage()
+                                            : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
@@ -198,7 +211,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         if (MediaQuery.of(context).size.width < 850) {
                           Navigator.pop(context);
                         }
-                        if (index != 0 && index != 1 && index != 2) {
+                        if (index != 0 && index != 1 && index != 2 && index != 3 && index != 4 && index != 5 && index != 7) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -631,11 +644,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         childAspectRatio: 1.65,
         children: actions.map((item) {
           return InkWell(
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('${item.$2} will be connected later.'),
-              ),
-            ),
+            onTap: () {
+              final index = switch (item.$2) {
+                'Review Agents' => 1,
+                'Review LOs' => 2,
+                'Announcement' => 3,
+                _ => -1,
+              };
+              if (index >= 0) {
+                setState(() => selectedIndex = index);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('${item.$2} will be connected later.')),
+                );
+              }
+            },
             child: Container(
               margin: const EdgeInsets.all(5),
               padding: const EdgeInsets.all(10),
