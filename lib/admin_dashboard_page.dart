@@ -569,46 +569,179 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _statistics() {
-    const items = [
-      ('1,240', 'Total Agents', Icons.people_outline, Color(0xFF4778C7)),
-      ('420', 'Active Agents', Icons.person_outline, Color(0xFF2B9A75)),
-      ('380', 'Approved LOs', Icons.account_balance_outlined, Color(0xFF9270C5)),
-      ('5', 'Pending Reports', Icons.flag_outlined, Color(0xFFD49A42)),
-    ];
+    final firestore = FirebaseFirestore.instance;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = constraints.maxWidth >= 700 ? 4 : 2;
-        final width =
-            (constraints.maxWidth - (count - 1) * 12) / count;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: items.map((item) {
-            return SizedBox(
-              width: width,
-              child: _panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(item.$3, color: item.$4, size: 23),
-                    const SizedBox(height: 12),
-                    Text(
-                      item.$1,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      item.$2,
-                      style: const TextStyle(color: muted, fontSize: 11),
-                    ),
-                  ],
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: firestore
+          .collection('users')
+          .where('role', isEqualTo: 'Agent')
+          .snapshots(),
+      builder: (context, agentsSnapshot) {
+        if (agentsSnapshot.hasError) {
+          return _section(
+            'Agent Statistics',
+            const Text(
+              'Unable to load Agent statistics. Check administrator access and Firestore rules.',
+              style: TextStyle(color: Colors.red),
+            ),
+          );
+        }
+
+        if (!agentsSnapshot.hasData) {
+          return _section(
+            'Agent Statistics',
+            const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final agents = agentsSnapshot.data!.docs;
+        final approvedAgents = agents
+            .where((doc) => doc.data()['authorized'] == true)
+            .toList();
+        final pendingAgents = agents.length - approvedAgents.length;
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: firestore.collection('agentPresence').snapshots(),
+          builder: (context, presenceSnapshot) {
+            if (presenceSnapshot.hasError) {
+              return _section(
+                'Agent Statistics',
+                const Text(
+                  'Unable to load Agent online presence. Check administrator access and Firestore rules.',
+                  style: TextStyle(color: Colors.red),
                 ),
+              );
+            }
+
+            if (!presenceSnapshot.hasData) {
+              return _section(
+                'Agent Statistics',
+                const Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            return StreamBuilder<int>(
+              stream: Stream<int>.periodic(
+                const Duration(minutes: 1),
+                (tick) => tick,
               ),
+              initialData: 0,
+              builder: (context, clockSnapshot) {
+                final now = DateTime.now();
+                final presenceByUid = {
+                  for (final doc in presenceSnapshot.data!.docs)
+                    doc.id: doc.data(),
+                };
+
+                var activeAgents = 0;
+
+                for (final agent in approvedAgents) {
+                  final presence = presenceByUid[agent.id];
+
+                  if (presence == null ||
+                      presence['uid'] != agent.id ||
+                      presence['role'] != 'Agent' ||
+                      presence['online'] != true) {
+                    continue;
+                  }
+
+                  final lastSeen = presence['lastSeen'];
+                  if (lastSeen is! Timestamp) continue;
+
+                  final age = now.difference(lastSeen.toDate());
+
+                  if (!age.isNegative &&
+                      age <= const Duration(minutes: 5)) {
+                    activeAgents++;
+                  }
+                }
+
+                final inactiveAgents =
+                    approvedAgents.length - activeAgents;
+
+                final items = [
+                  (
+                    approvedAgents.length.toString(),
+                    'Total Agents',
+                    Icons.people_outline,
+                    const Color(0xFF4778C7),
+                  ),
+                  (
+                    activeAgents.toString(),
+                    'Active Agents',
+                    Icons.person_outline,
+                    const Color(0xFF2B9A75),
+                  ),
+                  (
+                    inactiveAgents.toString(),
+                    'Inactive Agents',
+                    Icons.person_off_outlined,
+                    const Color(0xFF788397),
+                  ),
+                  (
+                    pendingAgents.toString(),
+                    'Pending Agents',
+                    Icons.person_add_alt_1,
+                    const Color(0xFFD49A42),
+                  ),
+                  (
+                    '380',
+                    'Approved LOs',
+                    Icons.account_balance_outlined,
+                    const Color(0xFF9270C5),
+                  ),
+                ];
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final count =
+                        constraints.maxWidth >= 900 ? 5 : 2;
+                    final width =
+                        (constraints.maxWidth - (count - 1) * 12) /
+                            count;
+
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: items.map((item) {
+                        return SizedBox(
+                          width: width,
+                          child: _panel(
+                            Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  item.$3,
+                                  color: item.$4,
+                                  size: 23,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  item.$1,
+                                  style: const TextStyle(
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  item.$2,
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                );
+              },
             );
-          }).toList(),
+          },
         );
       },
     );
