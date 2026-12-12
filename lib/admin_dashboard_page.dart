@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'announcements_page.dart';
 import 'dashboard_controls_page.dart';
 import 'support_inbox_page.dart';
+import 'chat_moderation_page.dart';
 import 'registration_controls_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
@@ -63,10 +64,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                     : selectedIndex == 4
                                         ? const DashboardControlsPage()
                                         : selectedIndex == 5
-    ? const RegistrationControlsPage()
-    : selectedIndex == 7
-                                            ? const SupportInboxPage()
-                                            : Column(
+                                            ? const RegistrationControlsPage()
+                                            : selectedIndex == 6
+                                                ? const ChatModerationPage()
+                                                : selectedIndex == 7
+                                                    ? const SupportInboxPage()
+                                                    : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
@@ -116,7 +119,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             ],
                             const SizedBox(height: 18),
                             const Text(
-                              'Figures and activity are sample placeholders. Live data is not connected yet.',
+                              'Charts and activity are sample placeholders; statistics are live.',
                               style: TextStyle(color: muted, fontSize: 12),
                             ),
                           ],
@@ -211,7 +214,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         if (MediaQuery.of(context).size.width < 850) {
                           Navigator.pop(context);
                         }
-                        if (index != 0 && index != 1 && index != 2 && index != 3 && index != 4 && index != 5 && index != 7) {
+                        if (index != 0 && index != 1 && index != 2 && index != 3 && index != 4 && index != 5 && index != 6 && index != 7) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -569,46 +572,170 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _statistics() {
-    const items = [
-      ('1,240', 'Total Agents', Icons.people_outline, Color(0xFF4778C7)),
-      ('420', 'Active Agents', Icons.person_outline, Color(0xFF2B9A75)),
-      ('380', 'Approved LOs', Icons.account_balance_outlined, Color(0xFF9270C5)),
-      ('5', 'Pending Reports', Icons.flag_outlined, Color(0xFFD49A42)),
-    ];
+    final firestore = FirebaseFirestore.instance;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = constraints.maxWidth >= 700 ? 4 : 2;
-        final width =
-            (constraints.maxWidth - (count - 1) * 12) / count;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: items.map((item) {
-            return SizedBox(
-              width: width,
-              child: _panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(item.$3, color: item.$4, size: 23),
-                    const SizedBox(height: 12),
-                    Text(
-                      item.$1,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
+    Widget status(String message, {bool error = false}) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          message,
+          style: TextStyle(
+            color: error ? Colors.red : muted,
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+
+    Widget cards({
+      required int totalAgents,
+      required int activeAgents,
+      required int approvedLos,
+      required int pendingReports,
+    }) {
+      final items = [
+        (totalAgents.toString(), 'Total Agents',
+            Icons.people_outline, const Color(0xFF4778C7)),
+        (activeAgents.toString(), 'Active Agents',
+            Icons.person_outline, const Color(0xFF2B9A75)),
+        (approvedLos.toString(), 'Approved LOs',
+            Icons.account_balance_outlined, const Color(0xFF9270C5)),
+        (pendingReports.toString(), 'Pending Reports',
+            Icons.flag_outlined, const Color(0xFFD49A42)),
+      ];
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final count = constraints.maxWidth >= 700 ? 4 : 2;
+          final width =
+              (constraints.maxWidth - (count - 1) * 12) / count;
+
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: items.map((item) {
+              return SizedBox(
+                width: width,
+                child: _panel(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(item.$3, color: item.$4, size: 23),
+                      const SizedBox(height: 12),
+                      Text(
+                        item.$1,
+                        style: const TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    Text(
-                      item.$2,
-                      style: const TextStyle(color: muted, fontSize: 11),
-                    ),
-                  ],
+                      Text(
+                        item.$2,
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              );
+            }).toList(),
+          );
+        },
+      );
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: firestore
+          .collection('users')
+          .where('role', isEqualTo: 'Agent')
+          .snapshots(),
+      builder: (context, agentsSnapshot) {
+        if (agentsSnapshot.hasError) {
+          return status('Could not load Agent statistics.', error: true);
+        }
+        if (!agentsSnapshot.hasData) {
+          return status('Loading dashboard statistics...');
+        }
+
+        final agents = agentsSnapshot.data!.docs;
+        final authorizedAgentIds = agents
+            .where((doc) => doc.data()['authorized'] == true)
+            .map((doc) => doc.id)
+            .toSet();
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: firestore
+              .collection('agentPresence')
+              .where('online', isEqualTo: true)
+              .snapshots(),
+          builder: (context, presenceSnapshot) {
+            if (presenceSnapshot.hasError) {
+              return status('Could not load Agent presence.', error: true);
+            }
+            if (!presenceSnapshot.hasData) {
+              return status('Loading dashboard statistics...');
+            }
+
+            final cutoff = DateTime.now().subtract(
+              const Duration(minutes: 5),
             );
-          }).toList(),
+
+            final activeIds = presenceSnapshot.data!.docs.where((doc) {
+              final data = doc.data();
+              final uid = data['uid']?.toString() ?? doc.id;
+              final lastSeen = data['lastSeen'];
+
+              if (!authorizedAgentIds.contains(uid) ||
+                  lastSeen is! Timestamp) {
+                return false;
+              }
+
+              return lastSeen.toDate().isAfter(cutoff);
+            }).map((doc) => doc.data()['uid']?.toString() ?? doc.id)
+                .toSet();
+
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: firestore
+                  .collection('users')
+                  .where('role', isEqualTo: 'Liquidity Officer')
+                  .where('authorized', isEqualTo: true)
+                  .snapshots(),
+              builder: (context, losSnapshot) {
+                if (losSnapshot.hasError) {
+                  return status('Could not load Approved LO statistics.',
+                      error: true);
+                }
+                if (!losSnapshot.hasData) {
+                  return status('Loading dashboard statistics...');
+                }
+
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: firestore
+                      .collection('conversationReports')
+                      .where('status', isEqualTo: 'pending')
+                      .snapshots(),
+                  builder: (context, reportsSnapshot) {
+                    if (reportsSnapshot.hasError) {
+                      return status('Could not load Pending Reports.',
+                          error: true);
+                    }
+                    if (!reportsSnapshot.hasData) {
+                      return status('Loading dashboard statistics...');
+                    }
+
+                    return cards(
+                      totalAgents: agents.length,
+                      activeAgents: activeIds.length,
+                      approvedLos: losSnapshot.data!.docs.length,
+                      pendingReports: reportsSnapshot.data!.docs.length,
+                    );
+                  },
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -649,6 +776,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 'Review Agents' => 1,
                 'Review LOs' => 2,
                 'Announcement' => 3,
+                'Moderation' => 6,
                 _ => -1,
               };
               if (index >= 0) {
