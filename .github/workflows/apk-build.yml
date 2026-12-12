@@ -36,7 +36,10 @@ jobs:
           chmod +x android/gradlew
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze project
         run: flutter analyze
