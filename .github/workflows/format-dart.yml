@@ -1,6 +1,9 @@
 name: Format Admin App Dart Files
 
 on:
+  push:
+    branches:
+      - feature/real-agent-statistics-dec-2026
   workflow_dispatch:
 
 permissions:
