@@ -49,7 +49,6 @@ class _ChatModerationPageState extends State<ChatModerationPage> {
 
   Future<void> reviewReport(
     String reportId,
-    Map<String, dynamic> report,
     String newStatus,
   ) async {
     if (working) return;
@@ -69,47 +68,81 @@ class _ChatModerationPageState extends State<ChatModerationPage> {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) throw StateError('Admin session expired.');
 
-      final requestId = report['requestId'];
-      if (requestId is! String || requestId.isEmpty) {
-        throw StateError('Invalid request ID.');
-      }
-
       final db = FirebaseFirestore.instance;
-      final batch = db.batch();
+      final reportRef =
+          db.collection('conversationReports').doc(reportId);
 
-      batch.update(db.collection('conversationReports').doc(reportId), {
-        'status': newStatus,
-        'reviewedBy': uid,
-        'reviewedAt': FieldValue.serverTimestamp(),
-        'resolution': notes,
-      });
+      await db.runTransaction((transaction) async {
+        final reportSnapshot = await transaction.get(reportRef);
 
-      if (newStatus == 'resolved' || newStatus == 'dismissed') {
-        final markerRef = db.collection('moderationAccess').doc(requestId);
-        final markerSnapshot = await markerRef.get();
-
-        if (!markerSnapshot.exists) {
-          throw StateError('Moderation marker is missing. No changes made.');
+        if (!reportSnapshot.exists) {
+          throw StateError('Report no longer exists.');
         }
 
-        final marker = markerSnapshot.data()!;
-        final count = marker['activeCount'];
+        final currentReport = reportSnapshot.data()!;
+        final currentStatus = currentReport['status'];
+        final requestId = currentReport['requestId'];
 
-        if (marker['active'] != true || count is! int || count <= 0) {
-          throw StateError('Moderation marker is not active. No changes made.');
+        if (requestId is! String || requestId.isEmpty) {
+          throw StateError('Invalid request ID.');
         }
 
-        final remaining = count - 1;
-        batch.update(markerRef, {
-          'activeCount': remaining,
-          'active': remaining > 0,
-          'lastReportId': reportId,
-          'lastAction': 'report_closed',
-          'updatedAt': FieldValue.serverTimestamp(),
+        final allowedTransition =
+            (currentStatus == 'pending' &&
+                ['reviewed', 'resolved', 'dismissed']
+                    .contains(newStatus)) ||
+            (currentStatus == 'reviewed' &&
+                ['resolved', 'dismissed'].contains(newStatus));
+
+        if (!allowedTransition) {
+          throw StateError(
+            'This report has already been changed. Refresh the report list.',
+          );
+        }
+
+        DocumentReference<Map<String, dynamic>>? markerRef;
+        DocumentSnapshot<Map<String, dynamic>>? markerSnapshot;
+        int? remaining;
+
+        if (newStatus == 'resolved' || newStatus == 'dismissed') {
+          markerRef = db.collection('moderationAccess').doc(requestId);
+          markerSnapshot = await transaction.get(markerRef);
+
+          if (!markerSnapshot.exists) {
+            throw StateError('Moderation marker is missing. No changes made.');
+          }
+
+          final marker = markerSnapshot.data()!;
+          final count = marker['activeCount'];
+
+          if (marker['active'] != true ||
+              count is! int ||
+              count <= 0) {
+            throw StateError(
+              'Moderation marker is not active. No changes made.',
+            );
+          }
+
+          remaining = count - 1;
+        }
+
+        transaction.update(reportRef, {
+          'status': newStatus,
+          'reviewedBy': uid,
+          'reviewedAt': FieldValue.serverTimestamp(),
+          'resolution': notes,
         });
-      }
 
-      await batch.commit();
+        if (markerRef != null && remaining != null) {
+          transaction.update(markerRef, {
+            'activeCount': remaining,
+            'active': remaining > 0,
+            'lastReportId': reportId,
+            'lastAction': 'report_closed',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -136,10 +169,28 @@ class _ChatModerationPageState extends State<ChatModerationPage> {
       child: Text('$label: ${value ?? 'Not provided'}'),
     );
 
+    String identity(String nameKey, String roleKey, String uidKey) {
+      final name = report[nameKey];
+      final role = report[roleKey];
+
+      if (name is String && name.trim().isNotEmpty) {
+        return role is String && role.trim().isNotEmpty
+            ? '$name ($role)'
+            : name;
+      }
+
+      return report[uidKey]?.toString() ?? 'Not captured';
+    }
+
+    String formattedDate(dynamic value) {
+      return value is Timestamp
+          ? value.toDate().toLocal().toString()
+          : 'Date unavailable';
+    }
+
     final createdAt = report['createdAt'];
-    final date = createdAt is Timestamp
-        ? createdAt.toDate().toLocal().toString()
-        : 'Date unavailable';
+    final messageCreatedAt = report['messageCreatedAt'];
+    final messageText = report['messageText'];
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
@@ -165,13 +216,43 @@ class _ChatModerationPageState extends State<ChatModerationPage> {
               ],
             ),
             detail('Request ID', report['requestId']),
-            detail('Reporter', report['reporterUid']),
-            detail('Reported user', report['reportedUid']),
+            detail(
+              'Reporter',
+              identity('reporterName', 'reporterRole', 'reporterUid'),
+            ),
+            detail('Reporter UID', report['reporterUid']),
+            detail(
+              'Reported user',
+              identity('reportedName', 'reportedRole', 'reportedUid'),
+            ),
+            detail('Reported user UID', report['reportedUid']),
             detail('Reason', report['reason']),
+            detail('Submitted', formattedDate(createdAt)),
             if (report['messageId'] != null)
               detail('Message ID', report['messageId']),
-            detail('Submitted', date),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            const Text(
+              'Reported message',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                messageText is String && messageText.isNotEmpty
+                    ? messageText
+                    : 'Original message not captured on this older report.',
+              ),
+            ),
+            if (messageCreatedAt != null)
+              detail('Message sent', formattedDate(messageCreatedAt)),
+            const SizedBox(height: 12),
             const Text(
               'Description',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -194,19 +275,19 @@ class _ChatModerationPageState extends State<ChatModerationPage> {
                     OutlinedButton(
                       onPressed: working
                           ? null
-                          : () => reviewReport(id, report, 'reviewed'),
+                          : () => reviewReport(id, 'reviewed'),
                       child: const Text('Mark reviewed'),
                     ),
                   FilledButton(
                     onPressed: working
                         ? null
-                        : () => reviewReport(id, report, 'resolved'),
+                        : () => reviewReport(id, 'resolved'),
                     child: const Text('Resolve'),
                   ),
                   OutlinedButton(
                     onPressed: working
                         ? null
-                        : () => reviewReport(id, report, 'dismissed'),
+                        : () => reviewReport(id, 'dismissed'),
                     child: const Text('Dismiss'),
                   ),
                 ],
