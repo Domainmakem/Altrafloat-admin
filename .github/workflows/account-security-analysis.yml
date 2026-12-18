@@ -1,0 +1,54 @@
+name: Account Security Analysis
+
+on:
+  push:
+    branches:
+      - feature/account-security-management
+  pull_request:
+    branches:
+      - feature/account-security-management
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            lib/security_management_page.dart \
+            lib/security_records_pages.dart
+
+      - name: Analyze Flutter project
+        run: flutter analyze
+
+      - name: Run tests when available
+        shell: bash
+        run: |
+          if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
+            flutter test
+          else
+            echo "No Dart tests found; skipping flutter test."
+          fi

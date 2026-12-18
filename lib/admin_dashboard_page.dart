@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'announcements_page.dart';
 import 'dashboard_controls_page.dart';
 import 'support_inbox_page.dart';
 import 'chat_moderation_page.dart';
 import 'registration_controls_page.dart';
+import 'security_management_page.dart';
+import 'security_records_pages.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final VoidCallback onSignOut;
@@ -33,6 +36,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     (Icons.support_agent, 'Support Inbox'),
     (Icons.security_outlined, 'Security'),
     (Icons.history, 'Audit Logs'),
+    (Icons.notifications_outlined, 'Security Notifications'),
   ];
 
   @override
@@ -58,72 +62,86 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         child: selectedIndex == 1
                             ? _agentsPage()
                             : selectedIndex == 2
-                                ? _liquidityOfficersPage()
-                                : selectedIndex == 3
-                                    ? const AnnouncementsPage()
-                                    : selectedIndex == 4
-                                        ? const DashboardControlsPage()
-                                        : selectedIndex == 5
-                                            ? const RegistrationControlsPage()
-                                            : selectedIndex == 6
-                                                ? const ChatModerationPage()
-                                                : selectedIndex == 7
-                                                    ? const SupportInboxPage()
-                                                    : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Platform Overview',
-                              style: TextStyle(
-                                fontSize: 23,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF202B3C),
+                            ? _liquidityOfficersPage()
+                            : selectedIndex == 3
+                            ? const AnnouncementsPage()
+                            : selectedIndex == 4
+                            ? const DashboardControlsPage()
+                            : selectedIndex == 5
+                            ? const RegistrationControlsPage()
+                            : selectedIndex == 6
+                            ? const ChatModerationPage()
+                            : selectedIndex == 7
+                            ? const SupportInboxPage()
+                            : selectedIndex == 8
+                            ? const SecurityManagementPage()
+                            : selectedIndex == 9
+                            ? const SecurityAuditLogsPage()
+                            : selectedIndex == 10
+                            ? const SecurityNotificationsPage()
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Platform Overview',
+                                    style: TextStyle(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF202B3C),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    'Monitor and manage the AltraFloat platform.',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 22),
+                                  _statistics(),
+                                  const SizedBox(height: 22),
+                                  if (wide)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(flex: 3, child: _chart()),
+                                        const SizedBox(width: 18),
+                                        Expanded(child: _quickActions()),
+                                      ],
+                                    )
+                                  else ...[
+                                    _chart(),
+                                    const SizedBox(height: 18),
+                                    _quickActions(),
+                                  ],
+                                  const SizedBox(height: 22),
+                                  if (wide)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(flex: 3, child: _activity()),
+                                        const SizedBox(width: 18),
+                                        Expanded(child: _systemStatus()),
+                                      ],
+                                    )
+                                  else ...[
+                                    _activity(),
+                                    const SizedBox(height: 18),
+                                    _systemStatus(),
+                                  ],
+                                  const SizedBox(height: 18),
+                                  const Text(
+                                    'Charts and activity are sample placeholders; statistics are live.',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 5),
-                            const Text(
-                              'Monitor and manage the AltraFloat platform.',
-                              style: TextStyle(color: muted, fontSize: 13),
-                            ),
-                            const SizedBox(height: 22),
-                            _statistics(),
-                            const SizedBox(height: 22),
-                            if (wide)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 3, child: _chart()),
-                                  const SizedBox(width: 18),
-                                  Expanded(child: _quickActions()),
-                                ],
-                              )
-                            else ...[
-                              _chart(),
-                              const SizedBox(height: 18),
-                              _quickActions(),
-                            ],
-                            const SizedBox(height: 22),
-                            if (wide)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 3, child: _activity()),
-                                  const SizedBox(width: 18),
-                                  Expanded(child: _systemStatus()),
-                                ],
-                              )
-                            else ...[
-                              _activity(),
-                              const SizedBox(height: 18),
-                              _systemStatus(),
-                            ],
-                            const SizedBox(height: 18),
-                            const Text(
-                              'Charts and activity are sample placeholders; statistics are live.',
-                              style: TextStyle(color: muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ],
@@ -214,7 +232,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         if (MediaQuery.of(context).size.width < 850) {
                           Navigator.pop(context);
                         }
-                        if (index != 0 && index != 1 && index != 2 && index != 3 && index != 4 && index != 5 && index != 6 && index != 7) {
+                        if (index < 0 || index > 10) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -272,6 +290,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
             ),
           ),
+          IconButton(
+            tooltip: 'Security notifications',
+            onPressed: () => setState(() => selectedIndex = 10),
+            icon: const Icon(Icons.notifications_outlined),
+          ),
           const Icon(Icons.circle, color: Color(0xFF35A66F), size: 9),
           const SizedBox(width: 7),
           const Text('Secure session', style: TextStyle(fontSize: 11)),
@@ -322,10 +345,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           });
 
         if (agents.isEmpty) {
-          return _section(
-            'Agents',
-            const Text('No Agent records were found.'),
-          );
+          return _section('Agents', const Text('No Agent records were found.'));
         }
 
         return Column(
@@ -470,11 +490,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               'Liquidity Officers',
               Row(
                 children: [
-                  const Icon(Icons.account_balance_outlined, color: navy, size: 22),
+                  const Icon(
+                    Icons.account_balance_outlined,
+                    color: navy,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Text(
                     '${officers.length} Liquidity Officer records',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
@@ -502,17 +529,26 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         children: [
                           const CircleAvatar(
                             backgroundColor: Color(0xFFE9EEF7),
-                            child: Icon(Icons.account_balance_outlined, color: navy),
+                            child: Icon(
+                              Icons.account_balance_outlined,
+                              color: navy,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               field('username', 'Unnamed Liquidity Officer'),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: authorized
                                   ? const Color(0xFFE5F4EC)
@@ -560,12 +596,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               style: const TextStyle(color: muted, fontSize: 11),
             ),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 12))),
         ],
       ),
     );
@@ -579,10 +610,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         padding: const EdgeInsets.all(16),
         child: Text(
           message,
-          style: TextStyle(
-            color: error ? Colors.red : muted,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: error ? Colors.red : muted, fontSize: 12),
         ),
       );
     }
@@ -594,21 +622,36 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       required int pendingReports,
     }) {
       final items = [
-        (totalAgents.toString(), 'Total Agents',
-            Icons.people_outline, const Color(0xFF4778C7)),
-        (activeAgents.toString(), 'Active Agents',
-            Icons.person_outline, const Color(0xFF2B9A75)),
-        (approvedLos.toString(), 'Approved LOs',
-            Icons.account_balance_outlined, const Color(0xFF9270C5)),
-        (pendingReports.toString(), 'Pending Reports',
-            Icons.flag_outlined, const Color(0xFFD49A42)),
+        (
+          totalAgents.toString(),
+          'Total Agents',
+          Icons.people_outline,
+          const Color(0xFF4778C7),
+        ),
+        (
+          activeAgents.toString(),
+          'Active Agents',
+          Icons.person_outline,
+          const Color(0xFF2B9A75),
+        ),
+        (
+          approvedLos.toString(),
+          'Approved LOs',
+          Icons.account_balance_outlined,
+          const Color(0xFF9270C5),
+        ),
+        (
+          pendingReports.toString(),
+          'Pending Reports',
+          Icons.flag_outlined,
+          const Color(0xFFD49A42),
+        ),
       ];
 
       return LayoutBuilder(
         builder: (context, constraints) {
           final count = constraints.maxWidth >= 700 ? 4 : 2;
-          final width =
-              (constraints.maxWidth - (count - 1) * 12) / count;
+          final width = (constraints.maxWidth - (count - 1) * 12) / count;
 
           return Wrap(
             spacing: 12,
@@ -631,10 +674,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ),
                       Text(
                         item.$2,
-                        style: const TextStyle(
-                          color: muted,
-                          fontSize: 11,
-                        ),
+                        style: const TextStyle(color: muted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -678,22 +718,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               return status('Loading dashboard statistics...');
             }
 
-            final cutoff = DateTime.now().subtract(
-              const Duration(minutes: 5),
-            );
+            final cutoff = DateTime.now().subtract(const Duration(minutes: 5));
 
-            final activeIds = presenceSnapshot.data!.docs.where((doc) {
-              final data = doc.data();
-              final uid = data['uid']?.toString() ?? doc.id;
-              final lastSeen = data['lastSeen'];
+            final activeIds = presenceSnapshot.data!.docs
+                .where((doc) {
+                  final data = doc.data();
+                  final uid = data['uid']?.toString() ?? doc.id;
+                  final lastSeen = data['lastSeen'];
 
-              if (!authorizedAgentIds.contains(uid) ||
-                  lastSeen is! Timestamp) {
-                return false;
-              }
+                  if (!authorizedAgentIds.contains(uid) ||
+                      lastSeen is! Timestamp) {
+                    return false;
+                  }
 
-              return lastSeen.toDate().isAfter(cutoff);
-            }).map((doc) => doc.data()['uid']?.toString() ?? doc.id)
+                  return lastSeen.toDate().isAfter(cutoff);
+                })
+                .map((doc) => doc.data()['uid']?.toString() ?? doc.id)
                 .toSet();
 
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -704,8 +744,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   .snapshots(),
               builder: (context, losSnapshot) {
                 if (losSnapshot.hasError) {
-                  return status('Could not load Approved LO statistics.',
-                      error: true);
+                  return status(
+                    'Could not load Approved LO statistics.',
+                    error: true,
+                  );
                 }
                 if (!losSnapshot.hasData) {
                   return status('Loading dashboard statistics...');
@@ -718,8 +760,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       .snapshots(),
                   builder: (context, reportsSnapshot) {
                     if (reportsSnapshot.hasError) {
-                      return status('Could not load Pending Reports.',
-                          error: true);
+                      return status(
+                        'Could not load Pending Reports.',
+                        error: true,
+                      );
                     }
                     if (!reportsSnapshot.hasData) {
                       return status('Loading dashboard statistics...');
@@ -783,7 +827,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 setState(() => selectedIndex = index);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${item.$2} will be connected later.')),
+                  SnackBar(
+                    content: Text('${item.$2} will be connected later.'),
+                  ),
                 );
               }
             },
@@ -828,9 +874,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           return Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: Color(0xFFEDEFF2)),
-              ),
+              border: Border(bottom: BorderSide(color: Color(0xFFEDEFF2))),
             ),
             child: Row(
               children: [
@@ -977,14 +1021,24 @@ class _ChartPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    drawLine(
-      [0.28, 0.38, 0.34, 0.53, 0.48, 0.68, 0.73],
-      const Color(0xFF4778C7),
-    );
-    drawLine(
-      [0.16, 0.22, 0.30, 0.26, 0.40, 0.46, 0.52],
-      const Color(0xFFC6A45A),
-    );
+    drawLine([
+      0.28,
+      0.38,
+      0.34,
+      0.53,
+      0.48,
+      0.68,
+      0.73,
+    ], const Color(0xFF4778C7));
+    drawLine([
+      0.16,
+      0.22,
+      0.30,
+      0.26,
+      0.40,
+      0.46,
+      0.52,
+    ], const Color(0xFFC6A45A));
   }
 
   @override
