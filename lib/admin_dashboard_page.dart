@@ -618,40 +618,35 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     Widget cards({
       required int totalAgents,
       required int activeAgents,
+      required int inactiveAgents,
+      required int pendingAgents,
       required int approvedLos,
       required int pendingReports,
     }) {
       final items = [
-        (
-          totalAgents.toString(),
-          'Total Agents',
-          Icons.people_outline,
-          const Color(0xFF4778C7),
-        ),
-        (
-          activeAgents.toString(),
-          'Active Agents',
-          Icons.person_outline,
-          const Color(0xFF2B9A75),
-        ),
-        (
-          approvedLos.toString(),
-          'Approved LOs',
-          Icons.account_balance_outlined,
-          const Color(0xFF9270C5),
-        ),
-        (
-          pendingReports.toString(),
-          'Pending Reports',
-          Icons.flag_outlined,
-          const Color(0xFFD49A42),
-        ),
+        (totalAgents.toString(), 'Total Agents',
+            Icons.people_outline, const Color(0xFF4778C7)),
+        (activeAgents.toString(), 'Active Agents',
+            Icons.person_outline, const Color(0xFF2B9A75)),
+        (inactiveAgents.toString(), 'Inactive Agents',
+            Icons.person_off_outlined, const Color(0xFF788397)),
+        (pendingAgents.toString(), 'Pending Agents',
+            Icons.hourglass_empty, const Color(0xFFD49A42)),
+        (approvedLos.toString(), 'Approved LOs',
+            Icons.account_balance_outlined, const Color(0xFF9270C5)),
+        (pendingReports.toString(), 'Pending Reports',
+            Icons.flag_outlined, const Color(0xFFD49A42)),
       ];
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final count = constraints.maxWidth >= 700 ? 4 : 2;
-          final width = (constraints.maxWidth - (count - 1) * 12) / count;
+          final count = constraints.maxWidth >= 900
+              ? 3
+              : constraints.maxWidth >= 520
+                  ? 2
+                  : 1;
+          final width =
+              (constraints.maxWidth - (count - 1) * 12) / count;
 
           return Wrap(
             spacing: 12,
@@ -687,10 +682,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: firestore
-          .collection('users')
-          .where('role', isEqualTo: 'Agent')
-          .snapshots(),
+      stream: firestore.collection('users')
+          .where('role', isEqualTo: 'Agent').snapshots(),
       builder: (context, agentsSnapshot) {
         if (agentsSnapshot.hasError) {
           return status('Could not load Agent statistics.', error: true);
@@ -706,10 +699,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             .toSet();
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: firestore
-              .collection('agentPresence')
-              .where('online', isEqualTo: true)
-              .snapshots(),
+          stream: firestore.collection('agentPresence').snapshots(),
           builder: (context, presenceSnapshot) {
             if (presenceSnapshot.hasError) {
               return status('Could not load Agent presence.', error: true);
@@ -718,60 +708,60 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               return status('Loading dashboard statistics...');
             }
 
-            final cutoff = DateTime.now().subtract(const Duration(minutes: 5));
+            final now = DateTime.now();
+            final cutoff = now.subtract(const Duration(minutes: 5));
 
-            final activeIds = presenceSnapshot.data!.docs
-                .where((doc) {
-                  final data = doc.data();
-                  final uid = data['uid']?.toString() ?? doc.id;
-                  final lastSeen = data['lastSeen'];
+            final activeIds = presenceSnapshot.data!.docs.where((doc) {
+              final data = doc.data();
+              final uid = data['uid'];
+              final lastSeen = data['lastSeen'];
 
-                  if (!authorizedAgentIds.contains(uid) ||
-                      lastSeen is! Timestamp) {
-                    return false;
-                  }
+              if (uid is! String ||
+                  uid != doc.id ||
+                  data['role'] != 'Agent' ||
+                  data['online'] != true ||
+                  !authorizedAgentIds.contains(uid) ||
+                  lastSeen is! Timestamp) {
+                return false;
+              }
 
-                  return lastSeen.toDate().isAfter(cutoff);
-                })
-                .map((doc) => doc.data()['uid']?.toString() ?? doc.id)
-                .toSet();
+              final seenAt = lastSeen.toDate();
+              return !seenAt.isBefore(cutoff) && !seenAt.isAfter(now);
+            }).map((doc) => doc.id).toSet();
 
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: firestore
-                  .collection('users')
+              stream: firestore.collection('users')
                   .where('role', isEqualTo: 'Liquidity Officer')
-                  .where('authorized', isEqualTo: true)
-                  .snapshots(),
+                  .where('authorized', isEqualTo: true).snapshots(),
               builder: (context, losSnapshot) {
                 if (losSnapshot.hasError) {
-                  return status(
-                    'Could not load Approved LO statistics.',
-                    error: true,
-                  );
+                  return status('Could not load Approved LO statistics.',
+                      error: true);
                 }
                 if (!losSnapshot.hasData) {
                   return status('Loading dashboard statistics...');
                 }
 
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: firestore
-                      .collection('conversationReports')
-                      .where('status', isEqualTo: 'pending')
-                      .snapshots(),
+                  stream: firestore.collection('conversationReports')
+                      .where('status', isEqualTo: 'pending').snapshots(),
                   builder: (context, reportsSnapshot) {
                     if (reportsSnapshot.hasError) {
-                      return status(
-                        'Could not load Pending Reports.',
-                        error: true,
-                      );
+                      return status('Could not load Pending Reports.',
+                          error: true);
                     }
                     if (!reportsSnapshot.hasData) {
                       return status('Loading dashboard statistics...');
                     }
 
+                    final authorizedCount = authorizedAgentIds.length;
+                    final activeCount = activeIds.length;
+
                     return cards(
-                      totalAgents: agents.length,
-                      activeAgents: activeIds.length,
+                      totalAgents: authorizedCount,
+                      activeAgents: activeCount,
+                      inactiveAgents: authorizedCount - activeCount,
+                      pendingAgents: agents.length - authorizedCount,
                       approvedLos: losSnapshot.data!.docs.length,
                       pendingReports: reportsSnapshot.data!.docs.length,
                     );
