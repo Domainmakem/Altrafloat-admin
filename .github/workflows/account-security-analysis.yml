@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/account-security-management
+      - integration/admin-main-conflict-resolution
   pull_request:
     branches:
       - feature/account-security-management
