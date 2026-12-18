@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/support-inbox-dec-2026
+      - feature/account-security-management
   workflow_dispatch:
 
 jobs:

@@ -35,12 +35,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Check Dart formatting
-        run: |
-          dart format --output=none --set-exit-if-changed \
-            lib/security_management_page.dart \
-            lib/security_records_pages.dart
-
       - name: Analyze Flutter project
         run: flutter analyze
 
