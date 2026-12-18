@@ -6,6 +6,7 @@ on:
       - main
       - feature/support-inbox-dec-2026
       - feature/account-security-management
+      - integration/admin-main-conflict-resolution
   workflow_dispatch:
 
 jobs:
